@@ -12,9 +12,7 @@
 </p>
 
 <p align="center">
-  <!-- build status placeholder -->
-  <img alt="build" src="https://img.shields.io/badge/build-passing-brightgreen" />
-  <!-- tests placeholder -->
+  <a href="https://github.com/SpowZy/even/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/SpowZy/even/actions/workflows/ci.yml/badge.svg" /></a>
   <img alt="tests" src="https://img.shields.io/badge/tests-52%20passing-brightgreen" />
   <img alt="license: MIT" src="https://img.shields.io/badge/license-MIT-blue" />
 </p>
