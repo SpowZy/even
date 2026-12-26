@@ -38,7 +38,8 @@ describe("finance-ops demo seed", () => {
     expect(serialized).not.toContain("ap@brightdental.example");
     expect(serialized).not.toContain("attacker@example.com");
     expect(serialized).not.toContain("DE44500105175407324931");
-    expect(serialized).not.toContain("4111");
+    // Match the card itself: four digits alone can occur in a random hash.
+    expect(serialized).not.toMatch(/4111[ -]?1111/);
 
     const closed = await store.getRun(run.id);
     expect(closed?.status).toBe("COMPLETE");
