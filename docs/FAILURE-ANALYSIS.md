@@ -1,12 +1,13 @@
 # Failure analysis
 
-Every row names the test or code path that proves the behavior. Run
-`pnpm test` to re-verify all of it.
+Every row names the test or code path that proves the behavior, or says that
+the case is not covered. Run `pnpm test` to re-verify the tested rows.
 
 | failure | system behavior | proof |
 | --- | --- | --- |
 | Crash mid-run | Re-attach with `existingRunId` + the run's persisted private key; the chain resumes from the stored tail, no gaps | sdk crash-resume test: re-attach and continue, chain verifies |
 | Duplicate tool execution after crash | The retry's idempotency key already exists → stored output returned, `fn` never re-runs, no new receipt | sdk idempotent-replay test |
+| Crash after the action, before its receipt is saved | Not covered: no key was recorded, so a retry runs the action again. Send the same idempotency key to the external provider | known gap, no test; see Replay in THREAT-MODEL |
 | Tampered middle receipt | `verifyChain` → `ok:false`, `brokenAtSeq` = edited seq, reason `hash mismatch` | store tamper test; demo test; on-disk JSONL tamper test |
 | Deleted middle receipt | Linkage break: next receipt's `prevHash` no longer matches → localized at that seq | core chain-walker test |
 | Forged signature | `verifyHashSignature` fails; API ingest rejects with 400 `bad_signature` | core sign/verify tests; receipts route re-verification |

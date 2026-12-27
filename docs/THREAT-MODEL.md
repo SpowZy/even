@@ -66,7 +66,10 @@ input (caller can override) and replays return the stored output without
 re-executing (`packages/sdk/src/index.ts`). Stores reject duplicate keys.
 
 *Residual:* caller-supplied keys are trusted as given; two semantically
-identical but textually different inputs produce different keys.
+identical but textually different inputs produce different keys. A crash after
+the action succeeds but before its receipt is appended leaves no key to
+replay, so the retry runs the action again. For payments and other side
+effects, set `idempotencyKey` yourself and send the same key to the provider.
 
 ### Budget bypass
 
@@ -90,4 +93,5 @@ process per run, per the single-writer invariant.
 - ed25519 proves integrity and authorship of receipts, not that the run's
   private key was well guarded. Key custody at creation time is the
   operator's job — a KMS in real deployments.
-- The hosted demo is seeded and ephemeral by design.
+- The hosted demo runs on `PostgresStore`, so its receipts persist. Without
+  `DATABASE_URL`, the app falls back to `MemoryStore` and starts empty.
