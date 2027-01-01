@@ -20,7 +20,7 @@
 even is an open-source receipt layer for AI agents. Every tool call and LLM
 call an agent makes produces a signed, hash-chained receipt: a double-entry
 ledger for autonomous work. It gives you per-action cost attribution, policy
-guardrails with budget hard-stops, tamper-evident chain verification,
+guardrails with a budget limit, tamper-evident chain verification,
 crash-resume via idempotency, and a live dashboard.
 
 ## The receipt
@@ -50,13 +50,14 @@ notices. Receipts are evidence:
 
 - **signed**: ed25519 per receipt, one keypair per run; a forged receipt
   fails signature verification
-- **chained**: each receipt commits to its predecessor's hash; altering or
-  deleting any receipt breaks every link after it
+- **chained**: each receipt commits to its predecessor's hash; altering a
+  receipt, or deleting one that has receipts after it, breaks the chain
 - **verifiable**: anyone holding the run's public key can verify the full
   chain offline and get the exact `seq` of the first broken link
 
 A log tells you what the system says happened. A receipt chain proves what was
-recorded, in what order, and whether anything was touched since.
+recorded, in what order, and whether any of it was edited since. It has one
+blind spot: receipts removed from the end (see [Security model](#security-model)).
 
 ## How it compares
 
@@ -67,9 +68,9 @@ per-action financial accountability.
 | tool      | what it does well                                   | what even adds                                                        |
 | --------- | --------------------------------------------------- | --------------------------------------------------------------------- |
 | LangSmith | deep LangChain tracing, evals, debugging            | receipts that stand on their own: signed, hash-chained, exportable    |
-| Langfuse  | open-source LLM observability, cost tracking        | hard budget stops enforced before execution, not reported after       |
+| Langfuse  | open-source LLM observability, cost tracking        | a budget check on every call that throws as soon as a run goes over   |
 | Helicone  | proxy-based LLM logging, caching, rate limits       | per-action policy verdicts (blocked tools, PII redaction) in the trail |
-| AgentOps  | agent session replay and analytics                  | cryptographic proof the session record was not modified after the fact |
+| AgentOps  | agent session replay and analytics                  | cryptographic proof that recorded actions were not edited afterward   |
 
 ## Quickstart
 
@@ -122,16 +123,26 @@ into `src`. The Next app consumes the built output the same way (no
 
 ## Security model
 
-- **Hash chain**: sha256 over canonical JSON; deleting or altering any
-  receipt breaks every link after it
+- **Hash chain**: sha256 over canonical JSON; altering a receipt, or deleting
+  one that has receipts after it, fails verification at that point
+- **Not detected: receipts removed from the end.** The remaining chain is
+  still valid, so verification passes. `PostgresStore` rejects `DELETE` on
+  receipts; to catch it in any store, keep the latest `seq` and `hash`
+  somewhere else and compare them
+- **Budget**: checked after each call, once its real cost is known. The call
+  that goes over has already run: it gets a `BLOCK` receipt and throws
+  `BudgetExceededError`. Later calls in that run also execute before they
+  throw, so stop the agent on that error. To keep a tool from running at all,
+  put it in `blockedTools`
 - **Signatures**: ed25519 per receipt; one keypair per run; the private key
   is returned once at creation and never stored by the store
 - **Append-only**: the store rejects seq gaps, prevHash mismatches, duplicate
   idempotency keys, and writes to closed runs
 - **Single writer per run**: the SDK serializes tail-read → sign → append
   under a per-run mutex; one `WrappedAgent` per run at a time
-- **Redaction at the edge**: emails, phones, IBANs, card numbers, AWS and
-  OpenAI keys are scrubbed before anything is persisted
+- **Redaction at the edge**: common formats of emails, phone numbers, IBANs,
+  card numbers, AWS and OpenAI keys are scrubbed before anything is persisted;
+  other formats can pass through
 - **Write auth**: mutating API routes require
   `Authorization: Bearer $EVEN_API_TOKEN`
 
